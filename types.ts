@@ -17,6 +17,7 @@ export enum AppID {
   Schedule = 'schedule',
   Room = 'room',
   CheckPhone = 'check_phone',
+  DesktopPet = 'desktop_pet',
   FriendFeed = 'friend_feed',
   Social = 'social',
   Study = 'study',
@@ -221,6 +222,8 @@ export interface OSTheme {
    *  'mobilegame' = 二次元手游首页风格（角色卡 + 等级经验条 + 货币栏 + 网格卡 + 罗盘 dock）；
    *  'tamagotchi' = 电子宠物养成机（桌面即角色的小屋舞台 + 四颗糖果实体键）。默认 'default'。 */
   skin?: 'default' | 'animalcrossing' | 'mobilegame' | 'tamagotchi' | 'companion' | 'homely';
+  /** 独立主题首页的常用应用。按固定入口名保存替换项，未设置的入口沿用该主题的原有动作。 */
+  homeShortcuts?: Partial<Record<'homely' | 'tamagotchi' | 'mobilegame' | 'companion', Record<string, AppID>>>;
   /** 居家桌面配色；旧存档默认奶油杏橙，随主题保存。 */
   homelyPalette?: 'apricot' | 'blue' | 'rose' | 'lilac' | 'oat';
   /** 锁定居家陪伴对象；不跟随其他 App 的当前聊天角色切换。 */
@@ -245,6 +248,8 @@ export interface OSTheme {
   launcherWidgetInstances?: Record<string, LauncherWidgetInstance>;
   /** 从桌面移除的默认组件 id（音乐和方图仍用上面两个开关）；布局里的坐标保留，加回时回到原位。 */
   launcherRemovedWidgets?: string[];
+  /** 四种特殊皮肤共用的组件页。布局与实例独立，模板、样式沿用本主题的组件库。 */
+  homeWidgetPage?: Pick<OSTheme, 'launcherLayouts' | 'launcherWidgetInstances' | 'launcherRemovedWidgets' | 'launcherMusicVisible'>;
   /** 用户自带的模板组件定义，种类 id 为 `custom:<模板 id>`。 */
   launcherCustomWidgets?: LauncherCustomWidget[];
   /** 默认桌面组件的自定义 CSS，选择器限定在 .sully-widget 作用域内，见 utils/launcherWidgetCss.ts。 */
@@ -885,6 +890,8 @@ export interface MemoryFragment {
   mood?: string;
   /** Only new automatic archives carry a palace link; summary remains an offline/legacy fallback. */
   palaceMemoryId?: string;
+  /** 自定义 App 写进来的才有：哪个 App、哪个入口、哪一笔（utils/customApps/writes.ts）。 */
+  initiatedBy?: import('./utils/customApps/types').CustomAppWriteOrigin;
 }
 
 export interface SpriteConfig {
@@ -1412,6 +1419,8 @@ export interface Worldbook extends WorldbookEntryConfig {
     category: string; 
     createdAt: number;
     updatedAt: number;
+    /** 自定义 App 写进来的才有：哪个 App、哪个入口、哪一笔（utils/customApps/writes.ts）。 */
+    initiatedBy?: import('./utils/customApps/types').CustomAppWriteOrigin;
 }
 
 // --- NOVEL / CO-WRITING TYPES ---
@@ -2645,7 +2654,14 @@ export interface ChibiStudioSlot {
  * QQ捏人工坊：统一管理一只角色在三处的 Q 版形象，可各捏各的、也可一键同步。
  * 图片本体写进各 App 自己的消费字段，这里主要存「再编辑用的完整 state」。
  */
+export interface VectorPetStudioSlot {
+    project: Record<string, unknown>;
+    img?: string;
+    updatedAt: number;
+}
+
 export interface ChibiStudioData {
+    vectorPet?: VectorPetStudioSlot;
     room?: ChibiStudioSlot;
     vr?: ChibiStudioSlot;
     like520?: ChibiStudioSlot;
@@ -2666,6 +2682,8 @@ export interface BankTransaction {
     note: string;
     timestamp: number;
     dateStr: string; // YYYY-MM-DD
+    /** 自定义 App 写进来的才有：哪个 App、哪个入口、哪一笔（utils/customApps/writes.ts）。 */
+    initiatedBy?: import('./utils/customApps/types').CustomAppWriteOrigin;
 }
 
 export interface SavingsGoal {
@@ -3768,6 +3786,12 @@ export interface GroupProfile {
     htmlModeEnabled?: boolean;
     /** HTML 模式自定义提示词（追加在内置提示词之后） */
     htmlModeCustomPrompt?: string;
+    /** 群聊心象：开启后，私聊里开着心象的成员在群里也生成心象。缺省 = 关。见 docs/group-chat.md「心象」。 */
+    psycheEnabled?: boolean;
+    /** 群聊译文：开启后，私聊里开着双语的成员在群里也双语输出（语种按成员自己的）。缺省 = 关。见 docs/group-chat.md「译文」。 */
+    translationEnabled?: boolean;
+    /** 群聊语音条：开启后，私聊里开着语音消息的成员在群里也可以发语音。缺省 = 关。见 docs/group-chat.md「语音条」。 */
+    voiceEnabled?: boolean;
 }
 
 export interface GroupTopicBox {
@@ -3797,7 +3821,7 @@ export interface UserProfile {
     /** 这个用户空间中，跟随共用设置的角色使用的心象提示词。 */
     thinkingChainPrompt?: { mode?: 'append' | 'replace'; customPrompt?: string };
     wardrobeOutfits?: import('./apps/room3d/chibi/outfitLibrary').SavedOutfit[];
-    chibiStudio?: { home3D?: HomeFigureSlot };
+    chibiStudio?: { home3D?: HomeFigureSlot; vectorPet?: VectorPetStudioSlot };
     name: string;
     avatar: string;
     bio: string;
@@ -4245,6 +4269,8 @@ export interface LifeRecord {
     /** expense 专用：对应 bank_transactions 里的流水 id（否决时回滚删除） */
     bankTxId?: string;
     note?: string;
+    /** 自定义 App 写进来的才有：哪个 App、哪个入口、哪一笔（utils/customApps/writes.ts）。 */
+    initiatedBy?: import('./utils/customApps/types').CustomAppWriteOrigin;
 }
 
 /**
@@ -4374,6 +4400,8 @@ export interface Anniversary {
     charId: string;
     aiThought?: string;
     lastThoughtGeneratedAt?: number;
+    /** 自定义 App 写进来的才有：哪个 App、哪个入口、哪一笔（utils/customApps/writes.ts）。 */
+    initiatedBy?: import('./utils/customApps/types').CustomAppWriteOrigin;
 }
 
 export interface SocialComment {
@@ -4567,6 +4595,8 @@ export interface EmojiCategory {
 }
 
 export interface Emoji {
+    /** Local-only editing source shared by the stickers made from this look. */
+    chibiSource?: { version: 1; projectRef: string; pose: string; sully: boolean };
     /** Original link retained when a personal backup replaces a cached URL with a local blob. */
     backupSourceUrl?: string;
     contentHash?: string;
@@ -4627,6 +4657,8 @@ export interface FullBackupData {
     assets?: { id: string, data: string }[];
     galleryImages?: GalleryImage[];
     userProfile?: UserProfile;
+    /** 单用户媒体补图。旧版把 userProfile 当完整档案覆盖，因此单独存放。 */
+    userProfileMedia?: import('./utils/userProfileMedia').UserProfileMedia;
     diaries?: DiaryEntry[];
     tasks?: Task[];
     anniversaries?: Anniversary[];
@@ -4693,6 +4725,7 @@ export interface FullBackupData {
     
     mediaAssets?: {
         charId: string;
+        vectorPet?: VectorPetStudioSlot;
         decoration?: import('./utils/decorationMediaBackup').DecorationMediaBackup;
         avatar?: string;
         companionAvatar?: CompanionAvatarConfig;
@@ -4773,6 +4806,8 @@ export interface FullBackupData {
     // 自定义 App：已安装的包和各 App 自己的数据（docs/custom-apps.md「数据」）
     customApps?: import('./utils/customApps/types').InstalledCustomApp[];
     customAppData?: import('./utils/customApps/types').CustomAppDataRecord[];
+    /** 各 App 写回主应用的记录（docs/custom-apps.md「写入记录与撤销」）。 */
+    customAppWrites?: import('./utils/customApps/types').CustomAppWriteRecord[];
     /** 媒体包：只带各 App 的图标（用户换过的再带上包里原图标的留底），恢复时补到本机已装、id 相同的 App 上。 */
     customAppIcons?: Array<{ id: string; icon: string; packageIcon?: string }>;
 

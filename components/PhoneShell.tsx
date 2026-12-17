@@ -14,6 +14,7 @@ import { IMPORT_IN_PROGRESS_KEY, useOS } from '../context/OSContext';
 import { importPhaseLabel, type ImportProgressMarker } from '../utils/backupImportPolicy';
 import { RestoreDamagedAssetsStartupNotice } from './BackupMissingAssetsNotice';
 import CustomAppCrashNotice from './customApps/CustomAppCrashNotice';
+import { parseCustomAppInstallInput, takeCustomAppInstallParam } from '../utils/customApps/installLink';
 import CustomAppModelPill from './customApps/CustomAppModelPill';
 import StatusBar from './os/StatusBar';
 import FriendFeedNotification from './os/FriendFeedNotification';
@@ -52,6 +53,8 @@ const JournalApp = lazyApp(() => import('../apps/JournalApp'));
 const ScheduleApp = lazyApp(() => import('../apps/ScheduleApp'));
 const RoomApp = lazyApp(() => import('../apps/RoomApp'));
 const CheckPhone = lazyApp(() => import('../apps/CheckPhone'));
+const DesktopPetApp = lazyApp(() => import('../apps/DesktopPetApp'));
+const DesktopPetOverlay = React.lazy(() => import('./desktopPet/DesktopPetOverlay'));
 const FriendFeedApp = lazyApp(() => import('../apps/FriendFeedApp'));
 const SocialApp = lazyApp(() => import('../apps/SocialApp'));
 const StudyApp = lazyApp(() => import('../apps/StudyApp'));
@@ -106,6 +109,7 @@ const APP_BY_ID: Partial<Record<AppID, PreloadableLazy>> = {
   [AppID.Gallery]: Gallery, [AppID.Date]: DateApp, [AppID.User]: UserApp, [AppID.LifeRecord]: LifeRecordApp,
   [AppID.Journal]: JournalApp, [AppID.Schedule]: ScheduleApp, [AppID.Room]: RoomApp,
   [AppID.CheckPhone]: CheckPhone, [AppID.Social]: SocialApp, [AppID.Study]: StudyApp,
+  [AppID.DesktopPet]: DesktopPetApp,
   [AppID.FriendFeed]: FriendFeedApp,
   [AppID.FAQ]: FAQApp, [AppID.Game]: GameApp, [AppID.Worldbook]: WorldbookApp,
   [AppID.Novel]: NovelApp, [AppID.Bank]: BankApp, [AppID.XhsStock]: XhsStockApp,
@@ -473,21 +477,24 @@ const AppEnterStage: React.FC<{
   onSettled: (appId: AppID) => void;
   children: React.ReactNode;
 }> = ({ appId, onSettled, children }) => {
-  useEffect(() => {
-    if (appId === AppID.Launcher) {
-      onSettled(AppID.Launcher);
-      return;
-    }
-    const timer = window.setTimeout(() => onSettled(appId), 260);
-    return () => window.clearTimeout(timer);
+  const [entered, setEntered] = useState(false);
+  const settle = React.useCallback(() => {
+    setEntered(true);
+    onSettled(appId);
   }, [appId, onSettled]);
+  useEffect(() => {
+    if (entered) return;
+    const timer = window.setTimeout(settle, 260);
+    return () => window.clearTimeout(timer);
+  }, [entered, settle]);
 
   return (
     <div
+      data-app-entered={entered ? appId : undefined}
       className="w-full h-full"
       style={{ animation: 'appEnterFade 200ms ease-out both' }}
       onAnimationEnd={(e) => {
-        if (e.target === e.currentTarget) onSettled(appId);
+        if (e.target === e.currentTarget && e.animationName === 'appEnterFade') settle();
       }}
     >
       <style>{`@keyframes appEnterFade{from{opacity:0}to{opacity:1}}`}</style>
@@ -500,7 +507,7 @@ const AppEnterStage: React.FC<{
 const TOP_BANNER_REM = 1.75;
 
 const PhoneShell: React.FC = () => {
-  const { theme, isLocked, unlock, activeApp, closeApp, openApp, virtualTime, isDataLoaded, toasts, unreadMessages, characters, groups, handleBack, suspendedCall, resumeCall, suspendedDate, resumeDate, activeCharacterId, errorDialog, dismissError, sysOperation, activeCustomAppId } = useOS();
+  const { theme, isLocked, unlock, activeApp, closeApp, openApp, virtualTime, isDataLoaded, toasts, unreadMessages, characters, groups, handleBack, suspendedCall, resumeCall, suspendedDate, resumeDate, activeCharacterId, errorDialog, dismissError, sysOperation, activeCustomAppId, openAppManagerToInstallLink } = useOS();
   const useIOSStandaloneLayout = isIOSStandaloneWebApp();
   const reducedBlur = useReducedBlur();
   const deploymentNotice = useDeploymentNotice();
@@ -661,7 +668,11 @@ const PhoneShell: React.FC = () => {
     }
   }, [beforeUpdateBlocked, showUpdateNotification, isDataLoaded, isLocked]);
   // 还有没看的公告就整轮让位：既防同一轮 effects 里抢先弹出，也防用户点「立刻体验」跳进 App 后被后面的提醒盖住。
-  const beforeBackupBlocked = beforeUpdateBlocked || showUpdateNotification || shouldShowUpdateNotification();
+  const pendingUpdate = !beforeUpdateBlocked && !showUpdateNotification && shouldShowUpdateNotification();
+  const beforeBackupBlocked = beforeUpdateBlocked || showUpdateNotification || pendingUpdate;
+  // 解锁首帧就让公告先显示，避免在遮罩后同时挂载桌面组件、解码图标和读取自定义 App。
+  // 用户关闭或跳转后，即使队列还有下一条，也要允许回到桌面。
+  const deferLauncher = !beforeUpdateBlocked && (showUpdateNotification || (!updateNoticeAsked.current && pendingUpdate));
 
   // 折中预热策略：首屏/开机完全让路；桌面稳定约 600ms 后，能力足够的设备就逐个预热。
   // 每次严格等待当前 chunk 下载 + 解析完成，再空一拍取下一个。用户一按屏幕或进入 App，
@@ -772,6 +783,37 @@ const PhoneShell: React.FC = () => {
     });
   }, [beforeBackupBlocked, isDataLoaded, isLocked]);
   const beforeChangelogBlocked = beforeBackupBlocked || showBackupReminder || showAutoBackupSetup;
+
+  // 网页带着 ?install-app=<指纹> 打开：解锁、版本公告这些都过了，再进应用管理走链接安装（docs/custom-apps.md「安装的几条路」）。
+  // 排在版本公告之后，免得公告盖在安装弹窗上；参数在这一刻读走并从地址栏去掉，刷新不重复触发。
+  const installLinkTaken = useRef(false);
+  const installLinkReady = !beforeBackupBlocked && isDataLoaded && !isLocked && (bootDone || !bootAnimationEnabled);
+  useEffect(() => {
+    if (installLinkTaken.current || !installLinkReady) return;
+    installLinkTaken.current = true;
+    const fingerprint = takeCustomAppInstallParam();
+    if (fingerprint) openAppManagerToInstallLink(fingerprint);
+  }, [installLinkReady]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // iOS 包从安装链接（通用链接）打开：链接先记下，等到和上面同样的时机再进应用管理。
+  // 只听 appUrlOpen：插件会把冷启动那条留到有人监听时再发，用过就清掉。getLaunchUrl 记的是原生进程里最近一条链接，
+  // 页面重载（恢复备份、切换用户空间）后再读会把旧链接又弹一遍，所以不用它。
+  // 关联域名只认 ?install-app= 的链接（public/.well-known/apple-app-site-association），别的地址认不出指纹，不理。
+  const [nativeInstallLink, setNativeInstallLink] = useState<string | null>(null);
+  useEffect(() => {
+    if (!IS_IOS_PACKAGE) return;
+    const opened = CapApp.addListener('appUrlOpen', event => {
+      const fingerprint = parseCustomAppInstallInput(event.url);
+      if (fingerprint) setNativeInstallLink(fingerprint);
+    })
+      .catch(error => { console.warn('[customApps] 无法接收安装链接', error); });
+    return () => { void opened.then(listener => { if (listener) void listener.remove(); }); };
+  }, []);
+  useEffect(() => {
+    if (!nativeInstallLink || !installLinkReady) return;
+    setNativeInstallLink(null);
+    openAppManagerToInstallLink(nativeInstallLink);
+  }, [nativeInstallLink, installLinkReady]); // eslint-disable-line react-hooks/exhaustive-deps
   const confirmAutoBackupSetup = (settings: AutoBackupSettings) => {
     updateAutoBackupSettings({ ...settings, setupDialogSeen: true });
     setShowAutoBackupSetup(false);
@@ -935,6 +977,10 @@ const PhoneShell: React.FC = () => {
       return isUrl ? `url(${wp})` : wp;
   };
 
+  // Keep the same host, Suspense boundary and live player when the shell unlocks.
+  const petLayer = !startupNoticesBlocked && !errorDialog && sysOperation.status === 'idle' && (
+    <OptionalOverlayBoundary key="desktop-pets"><DesktopPetOverlay /></OptionalOverlayBoundary>
+  );
   if (isLocked) {
     const lockBgImageValue = getBgStyle(theme.lockWallpaper || theme.wallpaper);
     const contentColor = theme.contentColor || '#ffffff';
@@ -1002,6 +1048,12 @@ const PhoneShell: React.FC = () => {
            )}
         </div>}
 
+        <div key="shell-content" data-pet-lock-layer="" aria-hidden="true" {...{inert:''}}
+             className="absolute inset-x-0 top-0 pointer-events-none overflow-hidden"
+             style={{bottom:'var(--standalone-safe-area-bottom, 0px)'}}>
+          {petLayer}
+        </div>
+
         {!companionLockFrame && unreadCount > 0 && (
             <div className="absolute top-[40%] left-4 right-4 animate-slide-up">
                 <div className={`rounded-2xl p-4 shadow-lg border flex items-center gap-4 ${reducedBlur ? 'bg-slate-900/70 border-white/20' : 'bg-white/20 backdrop-blur-md border-white/10'}`}>
@@ -1059,6 +1111,7 @@ const PhoneShell: React.FC = () => {
       case AppID.Schedule: return <ScheduleApp />;
       case AppID.Room: return <RoomApp />; 
       case AppID.CheckPhone: return <CheckPhone />;
+      case AppID.DesktopPet: return <DesktopPetApp />;
       case AppID.FriendFeed: return <FriendFeedApp />;
       case AppID.Social: return <SocialApp />;
       case AppID.Study: return <StudyApp />; 
@@ -1088,6 +1141,7 @@ const PhoneShell: React.FC = () => {
       case AppID.CustomApp: return <CustomAppRunner />;
       case AppID.AppManager: return <AppManagerApp />;
       case AppID.Launcher:
+        return deferLauncher ? null : <Launcher />;
       default: return <Launcher />;
     }
   };
@@ -1148,6 +1202,7 @@ const PhoneShell: React.FC = () => {
           - 已迁移 App（彼方/聊天/群聊/桌面）：自理安全区。外壳直接把底边收回到可见 viewport
             （bottom = --standalone-safe-area-bottom），不让那多出来的 34px 把 App 底部控件压到 home 条上。 */}
       <div
+        key="shell-content"
         className="sully-shell-content absolute top-0 left-0 right-0 z-10 overflow-hidden bg-transparent overscroll-none flex flex-col"
         style={
           shellPadsSafeArea
@@ -1214,6 +1269,7 @@ const PhoneShell: React.FC = () => {
           {/* Overlays: Global Mini Player (when music is playing in background) */}
           <GlobalMiniPlayer />
           <NavigationBall />
+          {petLayer}
           {isDataLoaded && !isLocked && (
             <OptionalOverlayBoundary>
               <FriendFeedNotification />
