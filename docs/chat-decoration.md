@@ -90,7 +90,7 @@ CSS 编辑器的旧预设及分享格式不迁移。CSS 分类保留 body portal
 
 协同「白框制作」的稳定选择器清单与 CSS 编辑器的复制提示词必须同步维护。`features/collaboration/makers.ts` 已收录下述转账和头像框选择器，制作提示词和作品校验使用同一清单，避免模型误判这些类名未开放。
 
-进阶 CSS 的复制提示词包含 `.sully-chat-transfer-*`：主卡 `card`、回执 `receipt`、金额 `amount`、备注 `note`、状态 `status`、收款方 `recipient`、标题 `header`、图标 `icon`、品牌 `brand`、水印 `watermark`，以及详情弹窗 `overlay` / `dialog`、操作按钮 `accept` / `return`。主卡和回执带 `data-status`，用于区分 pending / accepted / returned（回执没有 pending）。
+进阶 CSS 的复制提示词包含 `.sully-chat-transfer-*`：主卡 `card`、回执 `receipt`、金额 `amount`、备注 `note`、状态 `status`、收款方 `recipient`、标题 `header`、图标 `icon`、品牌 `brand`、水印 `watermark`，以及详情弹窗 `overlay` / `dialog`、操作区 `detail-actions`、操作按钮 `accept` / `return`。主卡和回执带 `data-status`，用于区分 pending / accepted / returned（回执没有 pending）。
 
 消息头像通用容器 `.sully-chat-avatar-wrap` 仅在该头像可见时提供，含普通消息头像及组首头像。用它的 `::after` 配合透明背景图绘制外框，设置 `pointer-events:none`；容器保持 overflow:visible，图片形状单独通过 `.sully-chat-message-avatar-img` 的圆角或 clip-path 控制。气泡工坊已有框图是 `.sully-chat-avatar-frame`，可按需隐藏以避免叠加。以上 CSS 随原有 CSS 预设保存、分享和切换，不要求额外配置气泡贴图。
 
@@ -159,7 +159,11 @@ HTML 卡片仍在独立 iframe 沙盒中；白框控制其外壳和排版，不�
 
 回归：`pnpm vitest run utils/chatWhitebox.test.ts utils/chatDecoration.test.ts utils/collaborationMakers.test.ts utils/beautyShare.test.ts`；另做手机宽度下的心象、转账、长卡片、滚动和旧预设验证。
 
-内置白框「星轨 · 深空」「星轨 · 雾紫」「银晕」在聊天装扮的全部/白框分类和「我的搭配」选择器中展示。入口由 `utils/builtinWhitebox.ts` 注册，使用本地静态素材，应用沿用角色选择确认流程。「银晕」的布局与配色在 `presets/chat/silver-halo.ts`，可导出的完整白框样式在同目录 `silver-halo.css`。图标下的淡星影只作用于加号功能页，发起转账的独立表单通过 `.sully-chat-transfer-compose` 定向适配。
+内置白框「星轨 · 深空」「星轨 · 雾紫」「银晕」在聊天装扮的全部/白框分类和「我的搭配」选择器中展示。入口由 `utils/builtinWhitebox.ts` 注册，使用本地静态素材，应用沿用角色选择确认流程。「银晕」的布局与配色在 `presets/chat/silver-halo.ts`，它合并同目录下的 `silver-halo.css` 和 `silver-halo-spacing.css` 供预览、安装和导出。图标下的淡星影只作用于加号功能页，发起转账的独立表单通过 `.sully-chat-transfer-compose` 定向适配。
+
+银晕普通文字气泡按头像高度和时间戳留出间距，单行、自动折行和手动换行共用同一规则。正文行高仍可在聊天细节里调整。旧副本按原版分组高度和间距识别，显示时补上规则，保留个人覆盖，不回写存档。语音条、卡片和多选模式仍使用原布局。
+
+显示银晕时，聊天页只对与原作一致的整组渐变使用预绘制纹理，保留中间的矢量轨道、用户改色和追加的覆盖规则。改动原版渐变后，运行 `pnpm exec node scripts/build-chat-textures.mjs` 并检查生成的背景和纸张。生成物只参与显示，预设、编辑、导出和历史存档仍用作者的 CSS。Android 自定义白框下的桌面壁纸在键盘占用底部时维持原尺寸，聊天舞台和输入栏仍按可用空间布局。
 
 两款星轨的源文件与构建脚本在 `art/acid-orbit`。依次执行 `build-lace.mjs`、`build.mjs`、`build-builtins.mjs`、`build-preview.mjs` 可同步 CSS、导入文件和内置包。雾紫的小卡片使用 `lavender-card-palette.css` 的浅色卡底和深色文字。已有角色和全局白框显示时会识别旧雾紫的原始卡底规则，原位替换后仍按原顺序应用用户后续添加的 CSS。两款星轨的输入栏外壳和功能面板交界处不画边线，输入框保留描边。已经套用旧星轨的角色和全局装扮在显示时同样生效。蕾丝为用户提供的 CC0 scallop2（来源见 `art/acid-orbit/SCALLOP-LICENSE.txt`）。
 
@@ -198,6 +202,8 @@ HTML 卡片仍在独立 iframe 沙盒中；白框控制其外壳和排版，不�
 
 
 ## 语音输入按钮与旧白框兼容
+
+私聊与白框预览都使用 `ChatInputArea`。麦克风和笑脸使用 Phosphor 的 regular 图标，以可见轮廓等高居中。输入栏麦克风的 SVG 宽高用数字 24 兜底，`chatInputIcon.css` 负责缩放。银晕的 `--halo-mic-shift` 只将图标向笑脸移 4px，按钮和点击区域保持原位。旧版按输入框底图识别，保留自定义偏移。静态预览在独立的 Shadow DOM 中加载同一份样式。请勿把含变量的计算式写回 SVG 宽高属性，尺寸失效时图标会占满 36 像素的按钮。录音面板保留独立的 32 像素图标。
 
 `utils/chatInputCssCompatibility.ts` 在显示时适配旧输入栏规则，真实聊天与静态预览共用。只有旧 `display:block/inline-block` 包裹层在出现麦克风时改为 flex；`display:contents` 和 grid 保持原布局。旧 `textarea + button` 定位继续作用于表情按钮，未明确指定语音按钮的输入区定位和隐藏规则排除麦克风及其子元素，避免通用隐藏规则吞掉新入口；纯配色规则继续作用于麦克风。明确指定 `.sully-chat-voice-button` 或语音 aria-label 的新样式保持原样。
 
