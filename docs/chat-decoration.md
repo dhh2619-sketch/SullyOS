@@ -54,6 +54,8 @@
 
 ## 导入 / 分享流程
 
+普通消息正文容器使用 `.sully-chat-prose`。用户在外观里选了全局字体时，原文、译文及粗体和斜体沿用该字体。装扮可继续调整字号、行距、颜色，以及卡片、标签和标题的字体。
+
 「进阶」旁的「预设」分类统一接受：版本化的整套 JSON、带 Sully 数据的分享 PNG、CSS/TXT 原文件、原气泡 JSON、提示音分享码和普通图片。分享 PNG 优先解析元数据，角色卡等其他类型明确提示到相应功能导入；损坏文件不降级为普通图片。
 
 导入只暂存待确认内容，不修改角色。显示六项内容及应用范围，可以勾选部分内容；未勾选的部分保持原样。普通图片先选聊天背景 / 我的气泡贴图 / 角色气泡贴图，然后确认。应用过程中禁止切换范围和离开面板，防止异步应用目标变化。
@@ -121,6 +123,7 @@ CSS 编辑器的旧预设及分享格式不迁移。CSS 分类保留 body portal
 
 - `utils/chatWhitebox.ts`：固定选择器分组、卡片种类、CSS 作用域和完整设计要求的唯一来源。白框编辑器复制给 AI 的提示词与协同工作白框制作共用；协同验证器同样接受 `.sully-psyche*`。
 - `components/chat/ChatCardSurface.tsx`：私聊/群聊共用的卡片边界。外层 `.sully-chat-card`，包含 `.sully-chat-card-surface` 和 `.sully-chat-card-content`。`data-card-kind` 对应 MessageType，`data-card-variant` 标识结算/日记等子类型，`data-role` 区分 user/assistant/system。旧卡片业务组件、操作回调和元数据继续保留，未写新 CSS 时保留原样。
+- 圣诞活动卡沿用 `score_card`，用 `[data-card-variant="christmas_event_card"]` 单独选中。《第五分钟》的路线卡和旧守夜卡共用这个选择器。`ChristmasEventCard.css` 让外壳保持透明，卡片图文由 `.xmas-chat-card` 绘制，装扮预览中可用「圣诞卡片」样例检查。
 - `utils/psycheAppearance.ts`：心象样式目录、解析和外观字段白名单。旧 `thinkingChainStyle/CustomColors/CustomCss` 继续读取；全局默认是 `OSTheme.chatPsyche`。角色设置优先于全局。心象设置保留显示开关、手动翻译 API 和可按用户空间共用或角色覆盖的心象提示词；内置风格位于个性装扮「心象」，自定义颜色/CSS 在聊天装扮「心象」。翻译凭据、原文及译文不进入装扮分享。
 - 导出格式仍是 `sullyos-chat-decoration` v1，新增可选 `parts.psyche={styleId,customColors?,customCss?}`。旧文件没有这个字段则不改变现有心象；整套导出包含它；显示开关、追加提示词、角色资料和聊天记录绝不导出。领取并应用心象外观不会开启模型推理。
 - 样式顺序：布局基础 → 心象外观 CSS → 全局白框 → 角色白框 → 气泡 CSS → 关键操作保护。已有气泡 CSS 的覆盖顺序不变，白框现在可以明确覆盖旧心象 CSS。
