@@ -1421,15 +1421,11 @@ function isEmptyCompletionAtOutputLimit(data) {
   return !splitInlineThinking(readAssistantMessage(message).content).content.trim();
 }
 var OUTPUT_LIMIT_MARKER = "\u8F93\u51FA\u4E0A\u9650\uFF08max_tokens\uFF09\u592A\u5C0F";
-function limitPart(maxTokens) {
-  return Number.isFinite(maxTokens) && Number(maxTokens) > 0 ? `\uFF08\u672C\u6B21\u4E3A ${Math.floor(Number(maxTokens))}\uFF09` : "";
+function outputLimitMessage() {
+  return `\u6A21\u578B\u672A\u5199\u51FA\u6B63\u6587\uFF1A${OUTPUT_LIMIT_MARKER}\uFF0C\u5E26\u601D\u8003\u7684\u6A21\u578B\u4F1A\u4F18\u5148\u5C06\u989D\u5EA6\u7528\u4E8E\u601D\u8003\u3002\u53EF\u8C03\u4F4E\u6216\u5173\u95ED\u601D\u8003\uFF0C\u6216\u5728 API \u914D\u7F6E\u7684\u300C\u9AD8\u7EA7\u300D\u4E2D\u8C03\u5927\u300C\u6700\u5927\u751F\u6210 Token\u300D\uFF1B\u8C03\u6574\u540E\u4ECD\u7136\u51FA\u73B0\uFF0C\u8BF7\u5411\u6211\u4EEC\u53CD\u9988\u3002`;
 }
 function outputLimitPushMessage() {
-  return `\u6A21\u578B\u672A\u751F\u6210\u56DE\u590D\uFF1A${OUTPUT_LIMIT_MARKER}\uFF0C\u53EF\u8C03\u4F4E\u601D\u8003\u6216\u8C03\u5927\u300C\u79C1\u804A\u6700\u5927\u751F\u6210 Token\u300D\u3002`;
-}
-var OUTPUT_LIMIT_FIXED_MARKER = "\u6B64\u529F\u80FD\u7684\u4E0A\u9650\u662F\u56FA\u5B9A\u7684";
-function outputLimitMessageFixed(maxTokens) {
-  return `\u6A21\u578B\u672A\u5199\u51FA\u6B63\u6587\uFF1A${OUTPUT_LIMIT_MARKER}${limitPart(maxTokens)}\uFF0C\u5E26\u601D\u8003\u7684\u6A21\u578B\u4F1A\u4F18\u5148\u5C06\u989D\u5EA6\u7528\u4E8E\u601D\u8003\u3002${OUTPUT_LIMIT_FIXED_MARKER}\uFF0C\u53EF\u8C03\u4F4E\u6216\u5173\u95ED\u601D\u8003\uFF1B\u5982\u4ECD\u51FA\u73B0\uFF0C\u8BF7\u5411\u6211\u4EEC\u53CD\u9988\u3002`;
+  return `\u6A21\u578B\u672A\u751F\u6210\u56DE\u590D\uFF1A${OUTPUT_LIMIT_MARKER}\uFF0C\u53EF\u8C03\u4F4E\u601D\u8003\u6216\u8C03\u5927\u300C\u6700\u5927\u751F\u6210 Token\u300D\u3002`;
 }
 function isTruncatedCompletionAtOutputLimit(data) {
   const choice = data?.choices?.[0];
@@ -2850,7 +2846,7 @@ function pickStaleStoppedReplyKeys(rows, nowMs = Date.now(), protectKey) {
   return [...stale];
 }
 
-// node_modules/.pnpm/@rei-standard+amsg-server@4_240495f60eac34fb2edb6ed58239f3e6/node_modules/@rei-standard/amsg-server/dist/chunk-R2CRPRKR.mjs
+// node_modules/.pnpm/@rei-standard+amsg-server@4.1.1_@neondatabase+serverless@1.1.0_pg@8.22.0/node_modules/@rei-standard/amsg-server/dist/chunk-R2CRPRKR.mjs
 var CLEANUP_BATCH_LIMIT = 100;
 var UPDATABLE_COLUMNS = /* @__PURE__ */ new Set([
   "user_id",
@@ -4154,7 +4150,7 @@ function stringifyDecisionForError(value) {
   }
 }
 
-// node_modules/.pnpm/@rei-standard+amsg-server@4_240495f60eac34fb2edb6ed58239f3e6/node_modules/@rei-standard/amsg-server/dist/chunk-5HOEJWE6.mjs
+// node_modules/.pnpm/@rei-standard+amsg-server@4.1.1_@neondatabase+serverless@1.1.0_pg@8.22.0/node_modules/@rei-standard/amsg-server/dist/chunk-5HOEJWE6.mjs
 var DAY_MS2 = 24 * 60 * 60 * 1e3;
 var MAX_LISTED_SKIPPED_OCCURRENCES = 32;
 var MAX_ADJUST_STEPS = 32;
@@ -14254,6 +14250,56 @@ var extractAppLockDirectives = (text2) => {
   };
 };
 
+// utils/charInviteParse.ts
+var MAX_NOTE = 120;
+var MAX_PLACE = 40;
+var KINDS = {
+  call: "call",
+  \u6253\u7535\u8BDD: "call",
+  \u6765\u7535: "call",
+  meet: "meet",
+  \u9080\u8BF7\u89C1\u9762: "meet",
+  \u89C1\u9762\u9080\u8BF7: "meet"
+};
+var KEYWORDS = "CALL|MEET|\u6253\u7535\u8BDD|\u6765\u7535|\u9080\u8BF7\u89C1\u9762|\u89C1\u9762\u9080\u8BF7";
+var BRACKETED_RE = new RegExp(
+  `(\\[{1,2}|\u3010{1,2})\\s*(ACTION\\s*[:\uFF1A]\\s*)?(${KEYWORDS})\\s*(?:[:\uFF1A|\uFF5C]([^\\[\\]\u3010\u3011\\r\\n]{0,360}))?(?:\\]{1,2}|\u3011{1,2})`,
+  "giu"
+);
+var BARE_LINE_RE = new RegExp(
+  `^[ \\t]*ACTION[ \\t]*[:\uFF1A][ \\t]*(${KEYWORDS})[ \\t]*(?:[:\uFF1A|\uFF5C]([^\\r\\n]{0,360}))?$`,
+  "gimu"
+);
+var cleanField2 = (value, max) => Array.from(value.replace(/[|｜]/gu, "/").replace(/[[\]【】]/gu, "").replace(/\s+/gu, " ").trim()).slice(0, max).join("");
+var parseBody = (keyword, rest) => {
+  const kind = KINDS[keyword.toLowerCase()];
+  if (kind === "call") {
+    const note2 = cleanField2(rest, MAX_NOTE);
+    return { kind, ...note2 ? { note: note2 } : {} };
+  }
+  const [placePart = "", ...noteParts] = rest.split(/[|｜]/u);
+  const place = cleanField2(placePart, MAX_PLACE);
+  const note = cleanField2(noteParts.join("/"), MAX_NOTE);
+  return place ? { kind, place, ...note ? { note } : {} } : null;
+};
+var extractCharInviteDirectives = (text2) => {
+  const directives = [];
+  let malformedCount = 0;
+  const consume = (keyword, rest) => {
+    const directive = parseBody(keyword, rest);
+    if (directive) directives.push(directive);
+    else malformedCount += 1;
+    return "";
+  };
+  const cleaned = (text2 || "").replace(BRACKETED_RE, (whole, open2, prefix, keyword, rest) => open2.length === 2 || prefix ? consume(keyword, rest ?? "") : whole).replace(BARE_LINE_RE, (_whole, keyword, rest) => consume(keyword, rest ?? ""));
+  if (!directives.length && !malformedCount) return { cleanedText: text2 || "", directives, malformedCount };
+  return {
+    cleanedText: cleaned.replace(/[ \t]+\r?\n/gu, "\n").replace(/\n{3,}/gu, "\n\n").trim(),
+    directives,
+    malformedCount
+  };
+};
+
 // utils/friendFeedReplyFormat.ts
 var FRIEND_FEED_MAIN_PROMPT_PREFIX = "\u3010\u987A\u4FBF\u56DE\u597D\u53CB\u5708\u3011";
 function extractFriendFeedReplyTags(raw, namespace = "FRIEND_FEED_REPLY") {
@@ -14588,9 +14634,13 @@ function classifyLLMOutput(text2) {
     directives.push({ type: "change_schedule", time: d.startTime, activity: d.activity });
   }
   const lockParsed = extractAppLockDirectives(scheduleParsed.cleanedText);
-  const textAfterSchedule = lockParsed.cleanedText;
+  const inviteParsed = extractCharInviteDirectives(lockParsed.cleanedText);
+  const textAfterSchedule = inviteParsed.cleanedText;
   for (const d of lockParsed.directives) {
     directives.push(d.op === "lock" ? { type: "app_lock", kind: d.kind, target: d.target, minutes: d.minutes, ...d.note ? { note: d.note } : {} } : { type: "app_unlock", ...d.kind ? { kind: d.kind } : {}, ...d.target ? { target: d.target } : {} });
+  }
+  for (const { kind, ...fields } of inviteParsed.directives) {
+    directives.push("place" in fields ? { type: "invite_meet", ...fields } : { type: "invite_call", ...fields });
   }
   for (const spec of SIDE_EFFECT_TAGS) {
     const matches = Array.from(textAfterSchedule.matchAll(spec.re));
@@ -16710,7 +16760,7 @@ function buildScheduledPush(message, build, extraMeta, bannerBody) {
 }
 
 // utils/amsgBundleVersion.ts
-var AMSG_BUNDLE_VERSION = "2026-12-29.1";
+var AMSG_BUNDLE_VERSION = "2027-01-01";
 
 // worker/amsg/src/reproduction.ts
 async function writeDiagnosticStage(writeState, runId, event, fields = {}) {
@@ -20764,6 +20814,21 @@ function buildXhsNoteLink(note, mobile = false) {
   return url.href;
 }
 
+// utils/xhsDiagnostics.ts
+function numericCode(value) {
+  return (typeof value === "number" || typeof value === "string") && /^-?\d{1,7}$/.test(String(value)) ? Number(value) : void 0;
+}
+function classifyXhsFailure(value, http, fallback = "unknown") {
+  const raw = value?.raw_error ?? value?.raw;
+  const status = numericCode(raw?.http_status ?? value?.http_status);
+  const upstream2 = status && status >= 100 && status <= 599 ? status : void 0;
+  const code = value instanceof Error || typeof DOMException !== "undefined" && value instanceof DOMException ? void 0 : numericCode(raw?.code ?? value?.code ?? value?.data?.code);
+  const effective = upstream2 ?? http;
+  const text2 = [value, value?.message, value?.msg, value?.error, value?.data?.msg, raw?.msg, raw?.message].filter((s) => typeof s === "string").join(" ");
+  const reason = value?.name === "TimeoutError" || effective === 408 || effective === 504 || /超时|timed?\s?out/i.test(text2) ? "timeout" : value?.name === "AbortError" || /\baborted\b/i.test(text2) ? "aborted" : effective === 429 || /频繁|限流|次数过多|too many requests/i.test(text2) ? "limited" : effective === 403 || /验证码|安全验证|访问受限|风控|captcha|forbidden/i.test(text2) ? "denied" : /cookie.{0,12}(缺少|不完整)|未配置 cookie/i.test(text2) ? "cookie" : effective === 401 || /未登录|登录.{0,4}(失效|过期)|重新登录|登录校验|cookie.{0,12}(过期|失效)|not logged in/i.test(text2) ? "login" : /笔记(已删除|不可访问|不存在|无法访问)|仅自己可见/.test(text2) ? "missing" : /non-JSON/i.test(text2) || value?.name === "SyntaxError" ? "invalid" : effective && effective >= 500 ? "server" : /failed to fetch|load failed|networkerror|network request failed|offline/i.test(text2) ? "network" : /未返回笔记详情/.test(text2) && !raw ? "empty" : effective && effective >= 400 || value?.success === false || value?.error || code && code !== 200 ? "rejected" : fallback;
+  return { reason, http, upstream: upstream2, code };
+}
+
 // utils/xhsMcpClient.ts
 var XHS_SPIDER_V3_EXPERIMENT = Object.freeze({
   optInValue: "spider-v3-isolated-cookie",
@@ -20904,27 +20969,37 @@ var trySpiderV3CommentPatch = async (baseUrl, requestBody, cookie, detail, signa
     return detail;
   }
 };
-var bridgePost = async (serverUrl, endpoint, body = {}, signal) => {
+var bridgePost = async (serverUrl, endpoint, body = {}, signal, diagnose = false, testSession) => {
   signal?.throwIfAborted();
   const baseUrl = serverUrl.replace(/\/+$/, "").replace(/\/api$/, "");
   const url = `${baseUrl}/api/${endpoint}`;
   const headers = { "Content-Type": "application/json" };
-  const ck = resolveLiteCookie();
+  const ck = testSession ? testSession.cookie : resolveLiteCookie();
   if (ck) headers["x-xhs-cookie"] = ck;
-  const requestPlatform = endpoint === "check-login" ? litePlatform : litePlatform === "auto" ? resolvePersistedLitePlatform() : litePlatform;
+  const requestPlatform = testSession ? testSession.platform ?? "auto" : endpoint === "check-login" ? litePlatform : litePlatform === "auto" ? resolvePersistedLitePlatform() : litePlatform;
   if (requestPlatform !== "auto") headers["x-xhs-platform"] = requestPlatform;
+  const requestSignal = signal ?? (diagnose ? AbortSignal.timeout(2e4) : void 0);
+  let status;
+  const fail3 = (error, cause) => ({
+    success: false,
+    error,
+    ...diagnose && { failure: classifyXhsFailure(cause, status, status ? "empty" : "network") }
+  });
   try {
     const resp = await fetch(url, {
-      signal,
+      // 手动测试和私聊会单独写脱敏诊断，避免全局拦截器重复记录原始响应。
+      ...diagnose && { __sullyHandlesFailure: true },
+      signal: requestSignal,
       method: "POST",
       headers,
       body: JSON.stringify(body)
     });
+    status = resp.status;
     if (resp.status === 401) {
-      return { success: false, error: "\u672A\u767B\u5F55\uFF0C\u8BF7\u5148\u767B\u5F55\u5C0F\u7EA2\u4E66" };
+      return fail3("\u672A\u767B\u5F55\uFF0C\u8BF7\u5148\u767B\u5F55\u5C0F\u7EA2\u4E66", null);
     }
     if (!resp.ok) {
-      const rawErr = await resp.text().catch(() => "");
+      const rawErr = await resp.text();
       let errMsg = "";
       try {
         const errData = rawErr ? JSON.parse(rawErr) : {};
@@ -20932,26 +21007,26 @@ var bridgePost = async (serverUrl, endpoint, body = {}, signal) => {
       } catch {
         errMsg = /^\s*<(?:!doctype|html|head|body)\b/i.test(rawErr) ? summarizeHtmlErrorBody(rawErr).headline : rawErr.trim().slice(0, 200);
       }
-      return { success: false, error: errMsg || `HTTP ${resp.status}` };
+      return fail3(errMsg || `HTTP ${resp.status}`, errMsg);
     }
     let data = await resp.json();
     if (data?.error) {
-      return { success: false, error: formatUnknownError(data.error, "\u5C0F\u7EA2\u4E66\u63A5\u53E3\u62A5\u9519") };
+      return fail3(formatUnknownError(data.error, "\u5C0F\u7EA2\u4E66\u63A5\u53E3\u62A5\u9519"), data);
     }
     if (endpoint === "get-feed-detail" && !hasNoteDetail(data)) {
-      return { success: false, error: "\u5C0F\u7EA2\u4E66\u672A\u8FD4\u56DE\u7B14\u8BB0\u8BE6\u60C5" };
+      return fail3("\u5C0F\u7EA2\u4E66\u672A\u8FD4\u56DE\u7B14\u8BB0\u8BE6\u60C5", data);
     }
     const detectedPlatform = data?.platform || data?.data?.platform;
-    if (detectedPlatform === "xhs" || detectedPlatform === "rednote") {
+    if (!testSession && (detectedPlatform === "xhs" || detectedPlatform === "rednote")) {
       litePlatform = detectedPlatform;
     }
-    if (endpoint === "get-feed-detail" && ck) {
+    if (endpoint === "get-feed-detail" && ck && !(diagnose && body.load_all_comments === false)) {
       data = await trySpiderV3CommentPatch(baseUrl, body, ck, data, signal);
     }
     return { success: true, data };
   } catch (e) {
     signal?.throwIfAborted();
-    return { success: false, error: formatUnknownError(e, "\u5C0F\u7EA2\u4E66\u8BF7\u6C42\u5931\u8D25") };
+    return fail3(formatUnknownError(e, "\u5C0F\u7EA2\u4E66\u8BF7\u6C42\u5931\u8D25"), requestSignal?.aborted ? requestSignal.reason : e);
   }
 };
 var mcpRequestIdCounter = 0;
@@ -21234,30 +21309,37 @@ var XhsMcpClient = {
     if (nextCookie !== liteCookie) litePlatform = "auto";
     liteCookie = nextCookie;
   },
-  testConnection: async (serverUrl, cookie, signal) => {
+  testConnection: async (serverUrl, cookie, signal, diagnoseLite = false) => {
     signal?.throwIfAborted();
-    if (cookie !== void 0) XhsMcpClient.setCookie(cookie);
+    if (!diagnoseLite && cookie !== void 0) XhsMcpClient.setCookie(cookie);
     const mode = detectMode(serverUrl);
     if (mode === "bridge") {
+      const healthSignal = signal ?? AbortSignal.timeout(1e4);
       try {
         const baseUrl = serverUrl.replace(/\/+$/, "").replace(/\/api$/, "");
         const healthResp = await fetch(`${baseUrl}/api/health`, {
-          signal: signal ?? AbortSignal.timeout(1e4)
+          ...diagnoseLite && { __sullyHandlesFailure: true },
+          signal: healthSignal
         });
-        if (!healthResp.ok) return { connected: false, error: `Bridge \u670D\u52A1\u672A\u54CD\u5E94 (HTTP ${healthResp.status})` };
-        const loginResult = await bridgePost(serverUrl, "check-login", void 0, signal);
+        if (!healthResp.ok) return { connected: false, error: `Bridge \u670D\u52A1\u672A\u54CD\u5E94 (HTTP ${healthResp.status})`, failure: classifyXhsFailure(null, healthResp.status) };
+        if (diagnoseLite && (await healthResp.json())?.status !== "ok") {
+          return { connected: false, failure: { reason: "invalid", http: healthResp.status } };
+        }
+        const session = diagnoseLite ? { cookie: cookie ?? "" } : void 0;
+        const loginResult = await bridgePost(serverUrl, "check-login", void 0, signal, diagnoseLite, session);
         const tools = ["check-login", "search", "list-feeds", "get-feed-detail", "publish", "publish-video", "long-article", "post-comment", "reply-comment", "like-feed", "favorite-feed", "user-profile", "login", "get-qrcode"];
         let loggedIn = false, nickname, userId, platform;
-        if (loginResult.success && loginResult.data) {
+        if (loginResult.success && loginResult.data && loginResult.data.success !== false) {
           const d = loginResult.data;
           if (typeof d === "string") {
-            loggedIn = d.includes("\u5DF2\u767B\u5F55") || d.includes("logged");
+            loggedIn = d.includes("\u5DF2\u767B\u5F55") || /\blogged in\b/i.test(d) && !/\bnot logged/i.test(d);
             const nameMatch = d.match(/用户名[:：]\s*(.+)/);
             if (nameMatch) nickname = nameMatch[1].trim();
             const idMatch = d.match(/(?:用户ID|user_id|userId|red_id|ID)[:：]\s*(\S+)/i);
             if (idMatch) userId = idMatch[1].trim();
           } else {
-            loggedIn = !!(d.logged_in || d.loggedIn || d.is_logged_in || d.isLoggedIn || d.logged);
+            const loginFlag = d.logged_in ?? d.loggedIn ?? d.is_logged_in ?? d.isLoggedIn ?? d.logged;
+            loggedIn = diagnoseLite ? [true, 1, "true", "1"].includes(loginFlag) : !!loginFlag;
             nickname = d.nickname || d.name || d.username || d.user_name || void 0;
             userId = d.user_id || d.userId || d.id || d.red_id || void 0;
             platform = d.platform === "xhs" || d.platform === "rednote" ? d.platform : void 0;
@@ -21266,16 +21348,23 @@ var XhsMcpClient = {
         let xsecToken;
         if (loggedIn) {
           try {
-            const feedResult = await bridgePost(serverUrl, "list-feeds", void 0, signal);
+            if (session) session.platform = platform;
+            const feedResult = await bridgePost(serverUrl, "list-feeds", void 0, signal, diagnoseLite, session);
             if (feedResult.success) xsecToken = extractFirstXsecToken(feedResult.data);
+            else if (diagnoseLite) console.warn("[XHS] \u63A8\u8350\u5217\u8868\u672A\u8FD4\u56DE\u53EF\u7528\u51ED\u8BC1", feedResult.failure);
           } catch {
             signal?.throwIfAborted();
           }
         }
-        return { connected: true, tools, nickname, userId, loggedIn, xsecToken, platform };
+        const failure = loggedIn ? void 0 : loginResult.failure ?? classifyXhsFailure(
+          loginResult.data,
+          200,
+          loginResult.data?.logged_in === false ? "login" : "invalid"
+        );
+        return { connected: true, tools, nickname, userId, loggedIn, xsecToken, platform, failure };
       } catch (e) {
         signal?.throwIfAborted();
-        return { connected: false, error: describeXhsConnectFailure(e, serverUrl) };
+        return { connected: false, error: describeXhsConnectFailure(e, serverUrl), failure: classifyXhsFailure(healthSignal?.aborted ? healthSignal.reason : e, void 0, "network") };
       }
     }
     try {
@@ -21360,7 +21449,7 @@ var XhsMcpClient = {
         xsec_source: xsecSource,
         load_all_comments: loadAllComments,
         click_more_replies: loadAllComments
-      }, signal);
+      }, signal, options?.diagnose, options?.testSession);
     }
     const args = { url: noteUrl };
     if (xsecToken) args.xsec_token = xsecToken;
@@ -22389,12 +22478,17 @@ var buildDuplicateToolMessage = (name, opts = {}) => [
 ].join("\n");
 
 // utils/emotionEvalCore.ts
-var EVAL_MAX_TOKENS = 8e3;
+var EMOTION_EVAL_DEFAULT_MAX_TOKENS = 8e3;
 var EMOTION_EVAL_SYSTEM_SLOT = "__EMOTION_EVAL_SYSTEM_PROMPT__";
 var EMOTION_EVAL_HISTORY_SLOT = "__EMOTION_EVAL_HISTORY__";
 var tagHomeSecretEval = (raw, requestId) => requestId && /^[\w-]+$/.test(requestId) ? `HOME_SECRET_REQUEST:${requestId}
 ${raw}` : raw;
 var EMOTION_EVAL_TIMEOUT_MS = 12e4;
+var EMOTION_EVAL_MAX_TIMEOUT_MS = 3e5;
+var emotionEvalTimeoutMs = (maxTokens) => Math.min(EMOTION_EVAL_MAX_TIMEOUT_MS, Math.max(
+  EMOTION_EVAL_TIMEOUT_MS,
+  Math.round(EMOTION_EVAL_TIMEOUT_MS * maxTokens / EMOTION_EVAL_DEFAULT_MAX_TOKENS)
+));
 var flattenEvalContent = (content) => {
   if (typeof content === "string") return content;
   if (Array.isArray(content)) {
@@ -22422,7 +22516,9 @@ var maskAndSnip = (text2, apiKey) => {
   if (apiKey && snippet.includes(apiKey)) snippet = snippet.split(apiKey).join("***");
   return snippet.slice(0, ERROR_SNIPPET_MAX);
 };
-var requestEmotionEval = async (api, promptContent, timeoutMs = EMOTION_EVAL_TIMEOUT_MS, signal) => {
+var requestEmotionEval = async (api, promptContent, timeoutMs, signal) => {
+  const maxTokens = api.maxTokens && api.maxTokens > 0 ? api.maxTokens : EMOTION_EVAL_DEFAULT_MAX_TOKENS;
+  timeoutMs ??= emotionEvalTimeoutMs(maxTokens);
   const controller = new AbortController();
   const abort = () => controller.abort(signal?.reason);
   if (signal?.aborted) return { raw: null, error: null };
@@ -22440,7 +22536,7 @@ var requestEmotionEval = async (api, promptContent, timeoutMs = EMOTION_EVAL_TIM
         model: api.model,
         messages: [{ role: "user", content: promptContent }],
         temperature: 0.85,
-        max_tokens: EVAL_MAX_TOKENS,
+        max_tokens: maxTokens,
         stream: false
       }, api)),
       signal: controller.signal
@@ -22471,7 +22567,7 @@ var requestEmotionEval = async (api, promptContent, timeoutMs = EMOTION_EVAL_TIM
       ...completionTokens !== void 0 ? { completionTokens } : {}
     } : void 0;
     if (isEmptyCompletionAtOutputLimit(data)) {
-      return { raw: null, error: outputLimitMessageFixed(EVAL_MAX_TOKENS), ...usage ? { usage } : {} };
+      return { raw: null, error: outputLimitMessage(), ...usage ? { usage } : {} };
     }
     const message = data?.choices?.[0]?.message;
     const raw = flattenEvalContent(message?.content) || (!message?.anthropic_thinking?.length && typeof message?.reasoning_content === "string" ? message.reasoning_content : "");
@@ -22537,9 +22633,9 @@ var takeEmotionEvalSpec = (metadata) => {
   return isUsableEvalSpec(spec) ? spec : null;
 };
 var EMOTION_EVAL_RIDE_ALONG_MS = 1e4;
-var runAmsgEmotionEval = async (spec, api, chatMessages, charName, timeoutMs = EMOTION_EVAL_TIMEOUT_MS, signal) => {
+var runAmsgEmotionEval = async (spec, api, chatMessages, charName, timeoutMs, signal) => {
   const emotionMessages = chatMessages.filter((message) => !(message.role === "system" && typeof message.content === "string" && message.content.startsWith(FRIEND_FEED_MAIN_PROMPT_PREFIX)));
-  const result = await requestEmotionEval({ ...api, reasoningEffort: spec.reasoningEffort }, restoreEvalPrompt(spec.prompt, emotionMessages, charName), timeoutMs, signal);
+  const result = await requestEmotionEval({ ...api, reasoningEffort: spec.reasoningEffort, maxTokens: spec.maxTokens }, restoreEvalPrompt(spec.prompt, emotionMessages, charName), timeoutMs, signal);
   return result.raw ? { ...result, raw: tagHomeSecretEval(result.raw, spec.homeSecretRequestId) } : result;
 };
 
@@ -24946,7 +25042,7 @@ ${buildReplyScopeRule(instant ? "user" : "scheduled")}
 ${mcpTailReminder}` : "");
     const fireEvalPrompt = pack.emotionEval?.prompt;
     if (typeof fireEvalPrompt === "string" && fireEvalPrompt) {
-      const spec = { prompt: fireEvalPrompt, reasoningEffort: pack.emotionEval?.reasoningEffort };
+      const spec = { prompt: fireEvalPrompt, reasoningEffort: pack.emotionEval?.reasoningEffort, maxTokens: pack.emotionEval?.maxTokens };
       stash.emotionEvalPromise = (async () => {
         const evalApi = await resolveEmotionEvalApi(spec, ctx.task.credRefs, ctx.resolveLlmCredential);
         if (!evalApi) {

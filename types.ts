@@ -459,8 +459,10 @@ export interface APIConfig {
   /** 主对话绑定的预设 ID；内联字段同步保留最新生效值供全仓读取与正式版兼容。 */
   presetId?: string;
   presetFp?: string;
-  /** 私聊单次生成上限；未设置沿用 8000，不改变历史范围。 */
+  /** 单次生成上限；未设置时各功能用自己的默认值（聊天 8000），不改变历史范围。取值规则见 utils/outputLimit.ts 的 taskMaxTokens。 */
   maxTokens?: number;
+  /** 只出现在解析结果里、不落盘：maxTokens 从哪来，见 utils/outputLimit.ts 的 OutputLimitSource。 */
+  maxTokensSource?: 'own' | 'inherited';
   /** 推理强度；没设就是「自动」。换成各家字段见 utils/reasoningEffort.ts。 */
   reasoningEffort?: import('./utils/reasoningEffort').ReasoningEffort;
   baseUrl: string;
@@ -3245,6 +3247,9 @@ export interface CharacterProfile {
   /** 应用内锁：允许这个角色上锁 / 允许主动上锁（docs/app-lock.md）。分享角色时不带。 */
   appLockEnabled?: boolean;
   appLockProactive?: boolean;
+  /** 能不能主动来电，不写跟随「通话偏好」的默认值；meetInviteEnabled 是能不能在聊天里邀请见面，默认关（docs/character-invites.md）。 */
+  proactiveCall?: 'allow' | 'deny';
+  meetInviteEnabled?: boolean;
   id: string;
   name: string;
   avatar: string;
@@ -3469,7 +3474,7 @@ export interface CharacterProfile {
    */
   contextUserStartMessageId?: number;
   hideSystemLogs?: boolean; 
-  /** 旧版归档内部隐藏线；新版 AI 原文范围不再拿它当用户断点。 */
+  /** 「记忆归档」的进度。不影响私聊原文范围；真实时间陪伴据此判断剧情旧正文是否已被记住。 */
   hideBeforeMessageId?: number; 
   
   dateBackground?: string;
@@ -4607,7 +4612,7 @@ export interface GameSession {
     lastPlayedAt: number;
 }
 
-export type MessageType = 'contract_card' | 'friend_feed_share_card' | 'friend_feed_card' | 'sully_help_card' | 'secret_note' | 'text' | 'image' | 'emoji' | 'voice' | 'collaboration_file' | 'interaction' | 'transfer' | 'system' | 'social_card' | 'chat_forward' | 'xhs_card' | 'score_card' | 'music_card' | 'mcd_card' | 'luckin_card' | 'html_card' | 'news_card' | 'vr_card' | 'trpg_card' | 'novel_card' | 'world_card' | 'sim_card' | 'phone_card' | 'webpage_card' | 'theater_card' | 'room_card' | 'life_card' | 'group_topic_card' | 'app_shortcut_card' | 'social_profile_card';
+export type MessageType = 'invite_card' | 'contract_card' | 'friend_feed_share_card' | 'friend_feed_card' | 'sully_help_card' | 'secret_note' | 'text' | 'image' | 'emoji' | 'voice' | 'collaboration_file' | 'interaction' | 'transfer' | 'system' | 'social_card' | 'chat_forward' | 'xhs_card' | 'score_card' | 'music_card' | 'mcd_card' | 'luckin_card' | 'html_card' | 'news_card' | 'vr_card' | 'trpg_card' | 'novel_card' | 'world_card' | 'sim_card' | 'phone_card' | 'webpage_card' | 'theater_card' | 'room_card' | 'life_card' | 'group_topic_card' | 'app_shortcut_card' | 'social_profile_card';
 
 export interface Message {
     id: number;

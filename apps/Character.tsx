@@ -15,6 +15,9 @@ import { SlidersHorizontal, SpeakerHigh, Books } from '@phosphor-icons/react';
 import Modal, { MODAL_DANGER_BUTTON_CLASS, MODAL_PRIMARY_BUTTON_CLASS, MODAL_SECONDARY_BUTTON_CLASS } from '../components/os/Modal';
 import Switch from '../components/os/Switch';
 import SegmentedControl from '../components/os/SegmentedControl';
+import { loadCallPreferences } from '../utils/callPreferences';
+import { isProactiveCallAllowed } from '../utils/charInvites';
+import { trackInviteSwitch } from '../utils/charInviteAnalytics';
 import { FIELD_CLASS, FIELD_LABEL_CLASS, FIELD_HELP_CLASS } from '../components/os/fieldStyles';
 import BackButton from '../components/os/BackButton';
 import { useConfirmDialog } from '../hooks/useConfirmDialog';
@@ -37,7 +40,7 @@ import OverflowRow from '../components/os/OverflowRow';
 import { resolveBlobRefsDeep, putImageBlobDeduped } from '../utils/blobRef';
 import { characterLaunch } from '../utils/characterLaunch';
 import { safeFetchJson, extractContent } from '../utils/safeApi';
-import { isTruncatedCompletionAtOutputLimit, outputLimitIncompleteMessage } from '../utils/outputLimit';
+import { isTruncatedCompletionAtOutputLimit, outputLimitIncompleteMessage, taskMaxTokens } from '../utils/outputLimit';
 import { fetchMiniMaxVoices, MiniMaxVoiceItem } from '../utils/minimaxVoice';
 import { resolveMiniMaxApiKey } from '../utils/minimaxApiKey';
 import { normalizeElevenLabsVoiceId, synthesizeSpeechElevenLabsDetailed } from '../utils/elevenLabsTts';
@@ -700,12 +703,11 @@ const Character: React.FC<{ profileCharacterId?: string }> = ({ profileCharacter
           const data = await safeFetchJson(`${apiConfig.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiConfig.apiKey}` },
-              body: JSON.stringify({ model: apiConfig.model, messages: (await ContextBuilder.buildCharacterRequest({ ...characterContextInput, scene: 'memory.summary' }, [{ role: 'user', content: prompt }])), temperature: 0.5, max_tokens: 8000, stream: false }),
+              body: JSON.stringify({ model: apiConfig.model, messages: (await ContextBuilder.buildCharacterRequest({ ...characterContextInput, scene: 'memory.summary' }, [{ role: 'user', content: prompt }])), temperature: 0.5, max_tokens: taskMaxTokens(apiConfig, 8000), stream: false }),
               signal: gen.signal,
-              __sullyFixedOutputLimit: true,
           }, 0, 0, { appId: 'character', appName: '神经链接', charId: targetId, charName: formData.name, purpose: '单日记忆强制归档' });
           // 半句摘要不存：存成记忆之后补不回来，原来那条也会被它替换掉
-          if (isTruncatedCompletionAtOutputLimit(data)) throw new Error(outputLimitIncompleteMessage(true));
+          if (isTruncatedCompletionAtOutputLimit(data)) throw new Error(outputLimitIncompleteMessage());
           let summary = extractContent(data).replace(/^["']|["']$/g, '');
           if (!summary) throw new Error('模型返回空内容。请重试，或更换模型。');
           gen.commit();
@@ -888,14 +890,13 @@ const Character: React.FC<{ profileCharacterId?: string }> = ({ profileCharacter
                         body: JSON.stringify({
                             model: apiConfig.model,
                             messages: (await ContextBuilder.buildCharacterRequest({ ...characterContextInput, scene: 'memory.summary' }, [{ role: "user", content: prompt }])),
-                            max_tokens: 8000,
+                            max_tokens: taskMaxTokens(apiConfig, 8000),
                             temperature: 0.5
                         }),
                         signal: gen.signal,
-                        __sullyFixedOutputLimit: true,
                     }, 0, 0, { appId: 'character', appName: '神经链接', charId: targetId, charName: formData.name, purpose: '批量记忆总结' });
                     // 半句摘要不存，同样算这天失败
-                    if (isTruncatedCompletionAtOutputLimit(data)) throw new Error(outputLimitIncompleteMessage(true));
+                    if (isTruncatedCompletionAtOutputLimit(data)) throw new Error(outputLimitIncompleteMessage());
                     const summary = extractContent(data).replace(/^["']|["']$/g, '').trim();
                     if (!summary) throw new Error('模型返回空内容。请重试，或更换模型。');
                     gen.signal.throwIfAborted();
@@ -1055,7 +1056,7 @@ ${isInitialGeneration ? `
               body: JSON.stringify({
                   model: apiConfig.model,
                   messages: (await ContextBuilder.buildCharacterRequest({ ...characterContextInput, scene: 'memory.impression' }, [{ role: "user", content: prompt }])),
-                  max_tokens: 8000,
+                  max_tokens: taskMaxTokens(apiConfig, 8000),
                   temperature: 0.5,
                   // 与「设置 → API → 流式输出」保持一致，不在印象功能里强制覆盖用户选择。
                   // 流式响应由 safeResponseJson 拼回完整对象，下游 extractContent 无需改动。
@@ -1682,6 +1683,32 @@ ${isInitialGeneration ? `
                                        aria-label="允许 TA 主动上锁"
                                        checked={!!formData.appLockProactive}
                                        onChange={() => { handleChange('appLockProactive', !formData.appLockProactive); trackEvent('开启角色主动上锁', { state: formData.appLockProactive ? 'off' : 'on' }); }}
+                                   />
+                               </div>
+                           </CharacterSettingsSection>
+
+                           <CharacterSettingsSection title="主动来电与见面邀请" summary={isProactiveCallAllowed(formData) ? (formData.meetInviteEnabled ? '来电、见面已允许' : '来电已允许') : formData.meetInviteEnabled ? '见面已允许' : '未开启'}>
+                           {/* 私聊里打来电话、发见面邀请（docs/character-invites.md）；来电的默认值在电话 App 的「通话偏好」里 */}
+                               <div className="px-4 py-3 space-y-2.5">
+                                   <div>
+                                       <p className="text-xs font-bold text-slate-700">允许 TA 主动来电</p>
+                                       <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">默认值在「电话 › 通话偏好」中设置，当前为{loadCallPreferences().proactiveCallDefault ? '允许' : '不允许'}。应用未打开时，来电记为未接。</p>
+                                   </div>
+                                   <SegmentedControl aria-label="允许 TA 主动来电"
+                                       options={[{ value: 'follow', label: '跟随默认' }, { value: 'allow', label: '允许' }, { value: 'deny', label: '不允许' }]}
+                                       value={formData.proactiveCall ?? 'follow'}
+                                       onChange={(value: 'follow' | 'allow' | 'deny') => { handleChange('proactiveCall', value === 'follow' ? undefined : value); trackInviteSwitch('call', value === 'follow' ? 'follow' : value === 'allow' ? 'on' : 'off'); }}
+                                   />
+                               </div>
+                               <div className="border-t border-slate-100 px-4 py-3 flex items-center justify-between gap-3">
+                                   <div className="min-w-0">
+                                       <p className="text-xs font-bold text-slate-700">允许 TA 邀请见面</p>
+                                       <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">邀请以卡片形式发送，选择「赴约」后进入见面。</p>
+                                   </div>
+                                   <Switch
+                                       aria-label="允许 TA 邀请见面"
+                                       checked={!!formData.meetInviteEnabled}
+                                       onChange={() => { handleChange('meetInviteEnabled', !formData.meetInviteEnabled); trackInviteSwitch('meet', formData.meetInviteEnabled ? 'off' : 'on'); }}
                                    />
                                </div>
                            </CharacterSettingsSection>
